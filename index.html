@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Energía Dinámica: Rayo y Corazón</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #010103; font-family: 'Segoe UI', sans-serif; }
+        #ui { position: absolute; top: 20px; left: 20px; background: rgba(0,0,0,0.85); padding: 20px; border-radius: 15px; z-index: 100; border: 1px solid #ffcc00; color: white; width: 220px; }
+        button { display: block; width: 100%; margin: 8px 0; padding: 12px; cursor: pointer; background: #111; color: #ffcc00; border: 1px solid #444; border-radius: 8px; font-weight: bold; transition: 0.3s; }
+        button.active { background: #ffcc00; color: black; border-color: #fff; box-shadow: 0 0 15px #ffcc00; }
+        #status { position: absolute; bottom: 20px; left: 20px; color: #ffcc00; font-size: 14px; font-weight: bold; }
+        #input-video { position: absolute; bottom: 10px; right: 10px; width: 180px; height: 135px; border: 2px solid #ffcc00; border-radius: 10px; transform: scaleX(-1); opacity: 0.4; }
+    </style>
+</head>
+<body>
+
+    <video id="input-video" autoplay playsinline></video>
+
+    <div id="ui">
+        <h3 style="margin:0 0 15px 0; color:#ffcc00; text-align:center">NÚCLEO VITAL</h3>
+        <button onclick="setShape('bolt')" id="btn-bolt" class="active">⚡ Rayo Maestro</button>
+        <button onclick="setShape('heart')" id="btn-heart">❤️ Corazón Latente</button>
+        <button onclick="setShape('candle')" id="btn-candle">🎂 Vela de Deseo</button>
+        <div style="margin-top:15px">
+            <label style="font-size:11px; opacity:0.8">COLOR DE ENERGÍA:</label>
+            <input type="color" id="colorPicker" value="#ffcc00" style="width:100%; height:35px; border:none; margin-top:5px; background:none; cursor:pointer">
+        </div>
+    </div>
+
+    <div id="status">Iniciando sistema...</div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+
+    <script>
+        const statusEl = document.getElementById('status');
+        const videoElement = document.getElementById('input-video');
+
+        // --- MOTOR 3D ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 3000);
+        camera.position.z = 150;
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // --- FIGURAS ---
+        const COUNT = 18000;
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(COUNT * 3);
+        const col = new Float32Array(COUNT * 3);
+        const shapes = { bolt: new Float32Array(COUNT*3), heart: new Float32Array(COUNT*3), candle: new Float32Array(COUNT*3) };
+
+        function initShapes() {
+            for(let i=0; i<COUNT; i++){
+                const i3 = i*3;
+                
+                // 1. RAYO (Estructura en Zig-Zag con grosor)
+                let bx, by, bz;
+                const segment = Math.floor(Math.random() * 3);
+                const pct = Math.random();
+                if(segment === 0) { // Parte superior
+                    bx = 20 - pct * 40; by = 40 - pct * 30;
+                } else if(segment === 1) { // Transición central
+                    bx = -20 + pct * 50; by = 10 - pct * 10;
+                } else { // Parte inferior
+                    bx = 30 - pct * 50; by = 0 - pct * 50;
+                }
+                shapes.bolt[i3] = bx + (Math.random()-0.5)*8; 
+                shapes.bolt[i3+1] = by + (Math.random()-0.5)*8;
+                shapes.bolt[i3+2] = (Math.random()-0.5)*15;
+
+                // 2. CORAZÓN (Ecuación paramétrica 3D)
+                const t = Math.random() * Math.PI * 2;
+                const hx = 16 * Math.pow(Math.sin(t), 3);
+                const hy = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+                const depth = (Math.random() - 0.5) * 15;
+                shapes.heart[i3] = hx * 2.5; 
+                shapes.heart[i3+1] = hy * 2.5; 
+                shapes.heart[i3+2] = depth;
+
+                // 3. VELA (Cilindro + Llama)
+                if(i < COUNT * 0.8) { // Cuerpo de la vela
+                    const angle = Math.random() * Math.PI * 2;
+                    const r = 15;
+                    shapes.candle[i3] = Math.cos(angle) * r;
+                    shapes.candle[i3+1] = (Math.random() * 80) - 50;
+                    shapes.candle[i3+2] = Math.sin(angle) * r;
+                } else { // Llama (Gota de agua invertida)
+                    const ang = Math.random() * Math.PI * 2;
+                    const h = Math.random();
+                    const r = (1 - h) * 12;
+                    shapes.candle[i3] = Math.cos(ang) * r;
+                    shapes.candle[i3+1] = 35 + h * 25;
+                    shapes.candle[i3+2] = Math.sin(ang) * r;
+                }
+                
+                pos[i3] = (Math.random()-0.5)*500;
+                pos[i3+1] = (Math.random()-0.5)*500;
+                pos[i3+2] = (Math.random()-0.5)*500;
+            }
+        }
+
+        initShapes();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        const mat = new THREE.PointsMaterial({ size: 1.8, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true });
+        const points = new THREE.Points(geo, mat);
+        scene.add(points);
+
+        let currentKey = 'bolt';
+        let hand = { active: false, x:0, y:0, pinch: 0.5 };
+
+        window.setShape = (k) => {
+            currentKey = k;
+            document.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-'+k).classList.add('active');
+        };
+
+        // --- IA MEDIAPIPE ---
+        const hands = new Hands({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+        hands.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.5 });
+        hands.onResults((res) => {
+            if (res.multiHandLandmarks && res.multiHandLandmarks[0]) {
+                hand.active = true;
+                const lm = res.multiHandLandmarks[0];
+                hand.x = (lm[9].x - 0.5) * -250;
+                hand.y = (lm[9].y - 0.5) * -150;
+                const d = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+                // 0 = abierto (Expansión), 1 = cerrado (Compresión)
+                let p = 1 - Math.min(Math.max((d - 0.05) / 0.18, 0), 1);
+                hand.pinch += (p - hand.pinch) * 0.25;
+                statusEl.innerText = hand.pinch < 0.2 ? "ESTADO: EXPANSIÓN TOTAL" : "ESTADO: CAPTURA";
+            } else {
+                hand.active = false;
+                hand.pinch += (0.5 - hand.pinch) * 0.1;
+                statusEl.innerText = "BUSCANDO MANO...";
+            }
+        });
+
+        new Camera(videoElement, {
+            onFrame: async () => { await hands.send({image: videoElement}); },
+            width: 640, height: 480
+        }).start();
+
+        // --- ANIMACIÓN ---
+        function animate() {
+            requestAnimationFrame(animate);
+            const pArr = geo.attributes.position.array;
+            const cArr = geo.attributes.color.array;
+            const target = shapes[currentKey];
+            const baseCol = new THREE.Color(document.getElementById('colorPicker').value);
+
+            // Escala: 0.05 (Cerrado) -> 1.0 (Medio) -> 6.0 (Abierto Total)
+            let sc;
+            if(hand.pinch > 0.5) sc = 1.0 - (hand.pinch - 0.5) * 1.9;
+            else sc = 1.0 + (0.5 - hand.pinch) * 10.0;
+
+            for(let i=0; i<COUNT; i++){
+                const i3 = i*3;
+                const tx = target[i3] * sc + (hand.active ? hand.x : 0);
+                const ty = target[i3+1] * sc + (hand.active ? hand.y : 0);
+                const tz = target[i3+2] * sc;
+
+                pArr[i3] += (tx - pArr[i3]) * 0.1;
+                pArr[i3+1] += (ty - pArr[i3+1]) * 0.1;
+                pArr[i3+2] += (tz - pArr[i3+2]) * 0.1;
+
+                // Color dinámico: Brilla más al expandirse
+                const b = (1 - hand.pinch) * 0.6;
+                cArr[i3] = baseCol.r + b; cArr[i3+1] = baseCol.g + b; cArr[i3+2] = baseCol.b + b;
+            }
+            geo.attributes.position.needsUpdate = true;
+            geo.attributes.color.needsUpdate = true;
+            points.rotation.y += 0.005;
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+</html>
